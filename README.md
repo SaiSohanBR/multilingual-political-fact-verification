@@ -31,7 +31,7 @@ Political misinformation in India circulates across many languages, platforms, a
 
 This project has two connected parts:
 
-1. **A verification framework** (this repository's notebook) that adapts the Chain of RAG (CoRAG) and Tree of RAG (ToRAG) methods from RAGAR to the multilingual Indian setting, using a fully local model stack.
+1. **A verification framework** (this repository's notebook) that adapts the Tree of RAG (ToRAG) method from RAGAR to the multilingual Indian setting, using a fully local model stack.
 2. **A claim-level dataset** (see [Dataset](#dataset)) that links original viral claims to fact-check articles, published verdicts, language and translation fields, platform/media metadata, and supporting sources.
 
 While evaluating the framework on BharatFakeNewsKosh (BFNK), a data limitation became clear: its `Statement` field is a news headline, not the original viral social-media post. The dataset above was assembled to close that gap, and it enables future evaluation on original claim wording.
@@ -48,7 +48,7 @@ The implementation combines:
 
 - **Multimodal claim interpretation:** Qwen2.5-VL-7B through local LM Studio inference.
 - **Hybrid evidence retrieval:** BM25 lexical retrieval and BGE-M3 multilingual embeddings, with web evidence discovery through two search backends: `ddgs` (DuckDuckGo) and a self-hosted SearXNG instance running in Docker.
-- **Multi-hop reasoning:** Chain of RAG (CoRAG) and Tree of RAG (ToRAG)-style question generation, answer retrieval, and QA elimination.
+- **Multi-hop reasoning:** Tree of RAG (ToRAG)-style parallel question generation, answer retrieval, and QA elimination. Only ToRAG is used; Chain of RAG (CoRAG) is not part of this implementation.
 - **Verification:** Chain of Verification (CoVe), symbolic consistency checks, and mDeBERTa-v3 NLI signals.
 - **Decision support:** evidence-quality checks and score fusion before producing a verdict.
 
@@ -65,7 +65,7 @@ Qwen2.5-VL claim/context interpretation
         ↓
 BM25 + BGE-M3 evidence retrieval  (web search via ddgs / SearXNG)
         ↓
-CoRAG / ToRAG multi-hop question–answer reasoning
+ToRAG multi-hop question–answer reasoning
         ↓
 QA elimination + symbolic checks + mDeBERTa-v3 NLI
         ↓
@@ -81,7 +81,7 @@ SUPPORTED / REFUTED / NOT ENOUGH INFORMATION
 | **1. Input and provenance** | Claim text, claim language, available English translation, associated image/media, and source metadata. |
 | **2. Claim interpretation** | Qwen2.5-VL-7B produces image context when an image is present. The claim is decomposed into entities, events, dates, and locations, which act as retrieval anchors and later consistency-check slots. Image context is auxiliary and cannot establish truth on its own. |
 | **3. Hybrid retrieval** | Generated verification questions are sent to the search backend. Candidate evidence is ranked by a weighted blend of BM25 (lexical) and BGE-M3 (dense, multilingual) scores. |
-| **4. Multi-hop reasoning** | **CoRAG** asks one question at a time, answering each with web QA or image QA, and uses earlier question–answer pairs to shape the next question. **ToRAG** generates several candidate questions in parallel, retrieves answers for each branch, and uses *QA elimination* to keep the most useful pair as context for follow-ups. |
+| **4. Multi-hop reasoning** | **ToRAG** generates several candidate questions in parallel, answers each branch with web QA or image QA, and uses *QA elimination* to keep the most useful question–answer pair as context for follow-up questions. The loop stops when enough evidence is judged available or a step limit is reached. |
 | **5. Neuro-symbolic validation** | Symbolic checks (entity/date consistency, contradiction cues) run next to mDeBERTa-v3 NLI (entailment / contradiction / neutral). Keeping the two signals separate makes mismatches inspectable. |
 | **6. Evidence-quality gate** | If the retrieved evidence is too weak (irrelevant, vague, temporally implausible, or only sharing entities with the claim), the pipeline can abstain with NEI instead of forcing a binary label. |
 | **7. CoTVP + CoVe** | Chain-of-Thought Veracity Prediction (CoTVP) writes an evidence-grounded reasoning trace and an initial verdict. CoVe then generates verification questions against that explanation, retrieves answers, and revises the verdict if it finds an inconsistency. |
@@ -317,7 +317,7 @@ The original-viral-claim columns in the dataset are available for future evaluat
 
 ## Research attribution
 
-CoRAG and ToRAG originate in the RAGAR work by Khaliq et al.; they are used/adapted here and are **not claimed as this project's original algorithms**:
+ToRAG originates in the RAGAR work by Khaliq et al.; it is used/adapted here and is **not claimed as this project's original algorithm**:
 
 > Khaliq, M. A., Chang, P. Y.-C., Ma, M., Pflugfelder, B., & Miletić, F. (2024). "RAGAR, Your Falsehood Radar: RAG-Augmented Reasoning for Political Fact-Checking using Multimodal Large Language Models." *Proceedings of the Seventh Fact Extraction and VERification Workshop*, 280–296. https://doi.org/10.18653/v1/2024.fever-1.29
 
